@@ -70,7 +70,10 @@ if best then
 end
 redis.call('ZADD', queue, xp, user)
 redis.call('HSET', queued, user, now)
-redis.call('DEL', prefix .. user)
+-- 방까지 만들어진 성사 기록은 취소 요청이 방을 찾는 데 쓰므로, 끊긴 처리 중 표시만 지운다
+if not found or string.sub(found, 1, #'${PENDING}') == '${PENDING}' then
+  redis.call('DEL', prefix .. user)
+end
 return {'QUEUED'}
 `;
 

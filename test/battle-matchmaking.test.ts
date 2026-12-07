@@ -17,6 +17,7 @@ import {
 } from '../src/infra/db/schema/index.js';
 import { newId } from '../src/infra/db/uuid.js';
 import { VALKEY } from '../src/infra/valkey/valkey.module.js';
+import { MatchQueue } from '../src/modules/battles/match-queue.js';
 import { MatchmakingService } from '../src/modules/battles/matchmaking.service.js';
 import { RoomsService } from '../src/modules/battles/rooms.service.js';
 import { RealtimeService } from '../src/modules/realtime/realtime.service.js';
@@ -401,5 +402,19 @@ describe('빠른 1:1 매칭', () => {
       200,
     );
     expect(await valkey.zscore('mm:queue', b.user.userId)).toBeNull();
+  });
+
+  it('방까지 만들어진 성사 기록은 줄을 다시 서는 요청이 와도 지우지 않는다', async () => {
+    const a = await makeUser();
+    const matchQueue = app.get(MatchQueue);
+    const foundKey = `mm:found:${a.userId}`;
+    try {
+      await matchQueue.found([a.userId], { roomId: newId(), inviteCode: 'ABC123' });
+      expect(await matchQueue.enqueue(a.userId, 0, Date.now(), [])).toEqual({ kind: 'QUEUED' });
+      expect(await valkey.get(foundKey)).not.toBeNull();
+    } finally {
+      await matchQueue.remove(a.userId);
+      await matchQueue.clearFound([a.userId]);
+    }
   });
 });
