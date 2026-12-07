@@ -72,8 +72,13 @@ export class ClassesService {
     const missing = ids.filter((id) => !found.some((row) => row.id === id));
     if (missing.length > 0) throw ClassErrors.notFound(missing);
 
-    const before = await this.teacherClasses.list(teacherId);
     await this.db.transaction(async (tx) => {
+      // 같은 교사의 저장이 동시에 와도 삭제·추가가 섞여 기본 키가 겹치지 않게 교사 행을 먼저 잠근다
+      await tx.select({ id: users.id }).from(users).where(eq(users.id, teacherId)).for('update');
+      const before = await tx
+        .select({ classId: teacherClasses.classId })
+        .from(teacherClasses)
+        .where(eq(teacherClasses.teacherId, teacherId));
       await tx.delete(teacherClasses).where(eq(teacherClasses.teacherId, teacherId));
       await tx.insert(teacherClasses).values(ids.map((classId) => ({ teacherId, classId })));
       await this.audit.record(
