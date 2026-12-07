@@ -174,7 +174,11 @@ export class ScheduledNotificationsService {
             route: '/ranking',
           })
         ).length;
-        await this.valkey.multi().sadd(sentKey, row.userId).expire(sentKey, ONCE_TTL_SECONDS).exec();
+        await this.valkey
+          .multi()
+          .sadd(sentKey, row.userId)
+          .expire(sentKey, ONCE_TTL_SECONDS)
+          .exec();
       }
       return sent;
     });
