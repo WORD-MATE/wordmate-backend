@@ -160,8 +160,12 @@ export class ScheduledNotificationsService {
             isNotNull(rankingSnapshots.rank),
           ),
         );
+      // 중간에 실패해 다시 돌 때 이미 받은 사람에게 또 보내지 않도록 보낸 사람을 남긴다
+      const sentKey = `noti:rank-weekly:sent:${lastWeek}`;
+      const already = new Set(await this.valkey.smembers(sentKey));
       let sent = 0;
       for (const row of rows) {
+        if (already.has(row.userId)) continue;
         sent += (
           await this.notifications.notify([row.userId], {
             type: 'RANK_WEEKLY_RESULT',
@@ -170,6 +174,7 @@ export class ScheduledNotificationsService {
             route: '/ranking',
           })
         ).length;
+        await this.valkey.multi().sadd(sentKey, row.userId).expire(sentKey, ONCE_TTL_SECONDS).exec();
       }
       return sent;
     });
