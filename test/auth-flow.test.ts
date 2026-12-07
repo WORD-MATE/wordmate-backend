@@ -172,6 +172,13 @@ describe('DataGSM 로그인·토큰 재발급·로그아웃', () => {
     expect((await login()).statusCode).toBe(200);
   });
 
+  it('같은 계정의 첫 로그인이 동시에 와도 모두 성공하고 계정은 하나만 생긴다', async () => {
+    const results = await Promise.all(Array.from({ length: 6 }, () => login()));
+    expect(results.map((r) => r.statusCode)).toEqual(Array(6).fill(200));
+    const rows = await db.select().from(users).where(eq(users.datagsmId, profile.datagsmId));
+    expect(rows).toHaveLength(1);
+  });
+
   it('여러 탭이 같은 토큰으로 동시에 갱신해도 로그아웃되지 않는다', async () => {
     const { refreshToken: first } = (await login()).json();
 
