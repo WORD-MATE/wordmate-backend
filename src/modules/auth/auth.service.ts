@@ -10,6 +10,7 @@ import type { NextStep, Platform } from '../../common/enums.js';
 import { CommonErrors } from '../../common/errors/app-exception.js';
 import type { Env } from '../../config/env.js';
 import { type Database, DB, type Transaction } from '../../infra/db/db.module.js';
+import { isDeadlockError, isDuplicateKeyError } from '../../infra/db/errors.js';
 import { classes, type User, users, withdrawnSuspensions } from '../../infra/db/schema/index.js';
 import { RankingService } from '../ranking/ranking.service.js';
 import { hasOtherActiveAdmin } from '../users/active-admins.js';
@@ -119,7 +120,8 @@ export class AuthService {
       ...(profile.datagsmStudentId ? { datagsmStudentId: profile.datagsmStudentId } : {}),
     };
 
-    const { user, previous } = await this.db.transaction(async (tx) => {
+    const { user, previous } = await this.retryFirstLogin(() =>
+      this.db.transaction(async (tx) => {
       const [existing] = await tx
         .select()
         .from(users)
@@ -160,7 +162,8 @@ export class AuthService {
       }
       const [saved] = await tx.select().from(users).where(eq(users.datagsmId, profile.datagsmId));
       return { user: saved ?? null, previous: existing ?? null };
-    });
+    }),
+    );
 
     if (!user) throw AuthErrors.accountInactive('GRADUATED_OR_LEFT');
     if (
@@ -171,6 +174,17 @@ export class AuthService {
     }
     this.assertActive(user);
     return user;
+  }
+
+  /** 같은 계정의 첫 로그인이 동시에 오면 한쪽이 유니크 충돌·교착으로 실패하므로, 다시 돌려 이미 생긴 계정으로 처리한다 */
+  private async retryFirstLogin<T>(run: () => Promise<T>): Promise<T> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await run();
+      } catch (error) {
+        if (attempt >= 3 || !(isDuplicateKeyError(error) || isDeadlockError(error))) throw error;
+      }
+    }
   }
 
   /** 정지 중에 탈퇴했으면 정지 기간이 끝날 때까지 새로 가입하지 못한다 (끝난 행은 정리 작업이 지운다) */
