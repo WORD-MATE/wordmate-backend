@@ -75,6 +75,7 @@ describe('예약 알림', () => {
       'noti:reminder:2030-01-07:09:15',
       'noti:morning:2030-01-08',
       'noti:rank-weekly:2029-12-31',
+      'noti:rank-weekly:sent:2029-12-31',
       'noti:rank-drop:2030-01-07',
       'noti:rank-drop:2030-01-08',
       'noti:rank-drop:ranks:2030-01-07',
@@ -197,6 +198,11 @@ describe('예약 알림', () => {
     ]);
     expect(await typesOf(excluded, 'RANK_WEEKLY_RESULT')).toEqual([]);
     expect(await service.weeklyRankResult(eightAm)).toBe(0);
+
+    // 중간에 실패해 표시가 지워진 뒤 다시 돌아도 이미 받은 사람에게는 다시 보내지 않는다
+    await valkey.del('noti:rank-weekly:2029-12-31');
+    await service.weeklyRankResult(eightAm);
+    expect(await typesOf(student, 'RANK_WEEKLY_RESULT')).toHaveLength(1);
   });
 
   it('순위 하락: 이번 주 반 순위가 기준 이상 내려가면 알린다 (첫 확인은 기준만)', async () => {
