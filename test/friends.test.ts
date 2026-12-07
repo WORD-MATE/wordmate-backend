@@ -175,6 +175,16 @@ describe('친구', () => {
     await db.insert(friendRequests).values({ requesterId: reverse.userId, receiverId: a.userId });
     expect((await send(a, reverse)).json()).toEqual({ requestId: null });
 
+    // 받는 사람 쪽도 한도까지만 쌓인다
+    const target = await makeUser();
+    const senders = await Promise.all(
+      Array.from({ length: FRIEND_REQUEST_LIMIT }, () => makeUser()),
+    );
+    await db
+      .insert(friendRequests)
+      .values(senders.map((o) => ({ requesterId: o.userId, receiverId: target.userId })));
+    expect((await send(b, target)).json().code).toBe('FRIEND_REQUEST_RECEIVER_FULL');
+
     expect((await call(a, 'GET', '/friends/requests?direction=SENT')).json()).toHaveLength(
       FRIEND_REQUEST_LIMIT,
     );

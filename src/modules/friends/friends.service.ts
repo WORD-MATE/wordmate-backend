@@ -12,7 +12,7 @@ import type { FriendRequestQuery } from './friends.schemas.js';
 
 /** 친구 한도 (임시값) */
 export const FRIEND_LIMIT = 100;
-/** 보낸 채로 답을 기다리는 친구 요청 한도, 받은·보낸 요청 목록에 담는 최대 개수 (임시값) */
+/** 보낸 채로 답을 기다리는 친구 요청 한도이자 받아 둘 수 있는 요청 한도, 목록에 담는 최대 개수 (임시값) */
 export const FRIEND_REQUEST_LIMIT = 100;
 
 export const FriendErrors = {
@@ -48,6 +48,12 @@ export const FriendErrors = {
     new AppException(
       'FRIEND_REQUEST_LIMIT_EXCEEDED',
       `답을 기다리는 친구 요청은 ${FRIEND_REQUEST_LIMIT}개까지 보낼 수 있습니다.`,
+      HttpStatus.CONFLICT,
+    ),
+  receiverFull: () =>
+    new AppException(
+      'FRIEND_REQUEST_RECEIVER_FULL',
+      '상대가 받을 수 있는 친구 요청이 가득 찼습니다.',
       HttpStatus.CONFLICT,
     ),
   requestNotFound: () =>
@@ -135,6 +141,11 @@ export class FriendsService {
         .from(friendRequests)
         .where(eq(friendRequests.requesterId, user.userId));
       if ((sent?.total ?? 0) >= FRIEND_REQUEST_LIMIT) throw FriendErrors.requestLimit();
+      const [received] = await tx
+        .select({ total: count() })
+        .from(friendRequests)
+        .where(eq(friendRequests.receiverId, targetId));
+      if ((received?.total ?? 0) >= FRIEND_REQUEST_LIMIT) throw FriendErrors.receiverFull();
       const requestId = newId();
       await tx
         .insert(friendRequests)
