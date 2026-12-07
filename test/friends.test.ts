@@ -12,7 +12,7 @@ import {
   users,
 } from '../src/infra/db/schema/index.js';
 import { newId } from '../src/infra/db/uuid.js';
-import { FRIEND_LIMIT } from '../src/modules/friends/friends.service.js';
+import { FRIEND_LIMIT, FRIEND_REQUEST_LIMIT } from '../src/modules/friends/friends.service.js';
 import { createTestApp, inject } from './support/create-test-app.js';
 
 describe('친구', () => {
@@ -154,6 +154,30 @@ describe('친구', () => {
       .values(others.map((o) => ({ userId: a.userId, friendId: o.userId, since })));
     expect((await send(b, a)).json().code).toBe('FRIEND_LIMIT_EXCEEDED');
     expect((await send(a, b)).json().code).toBe('FRIEND_LIMIT_EXCEEDED');
+  });
+
+  it('답을 기다리는 요청은 한도까지만 보내고, 목록도 한도까지만 준다', async () => {
+    const [a, b] = await Promise.all([makeUser(), makeUser()]);
+    const others = await Promise.all(
+      Array.from({ length: FRIEND_REQUEST_LIMIT + 1 }, () => makeUser()),
+    );
+    await db
+      .insert(friendRequests)
+      .values(
+        others
+          .slice(0, FRIEND_REQUEST_LIMIT)
+          .map((o) => ({ requesterId: a.userId, receiverId: o.userId })),
+      );
+    expect((await send(a, b)).json().code).toBe('FRIEND_REQUEST_LIMIT_EXCEEDED');
+
+    // 상대가 먼저 보낸 요청이 있으면 한도와 상관없이 바로 친구가 된다
+    const reverse = others[FRIEND_REQUEST_LIMIT] as AuthUser;
+    await db.insert(friendRequests).values({ requesterId: reverse.userId, receiverId: a.userId });
+    expect((await send(a, reverse)).json()).toEqual({ requestId: null });
+
+    expect((await call(a, 'GET', '/friends/requests?direction=SENT')).json()).toHaveLength(
+      FRIEND_REQUEST_LIMIT,
+    );
   });
 
   it('보낸 사람이 정지되면 수락은 404이고 요청은 지워진다', async () => {
