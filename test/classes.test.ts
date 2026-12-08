@@ -185,4 +185,14 @@ describe('학급·교사 담당 반', () => {
     expect(res.json().classes).toEqual([{ classId: c.classId, grade: 3, classNo: 4 }]);
     expect((await call(teacherToken, '/teachers/me/classes')).json()).toHaveLength(1);
   });
+
+  it('같은 교사가 동시에 저장해도 모두 200이고 마지막 결과만 남는다', async () => {
+    const a = await findClass(2, 1);
+    const b = await findClass(1, 3);
+    const results = await Promise.all(
+      Array.from({ length: 6 }, (_, i) => setClasses(i % 2 === 0 ? [a.classId] : [b.classId])),
+    );
+    expect(results.map((res) => res.statusCode)).toEqual(Array(6).fill(200));
+    expect((await call(teacherToken, '/teachers/me/classes')).json()).toHaveLength(1);
+  });
 });

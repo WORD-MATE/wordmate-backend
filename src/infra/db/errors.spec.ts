@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isDuplicateKeyError } from './errors.js';
+import { isDeadlockError, isDuplicateKeyError } from './errors.js';
 
 describe('isDuplicateKeyError', () => {
   const mysqlError = Object.assign(
@@ -22,5 +22,19 @@ describe('isDuplicateKeyError', () => {
   it('다른 에러는 false', () => {
     expect(isDuplicateKeyError(new Error('boom'))).toBe(false);
     expect(isDuplicateKeyError(null)).toBe(false);
+  });
+});
+
+describe('isDeadlockError', () => {
+  const deadlock = Object.assign(new Error('Deadlock found'), { code: 'ER_LOCK_DEADLOCK' });
+
+  it('감싼 에러의 cause까지 확인한다', () => {
+    expect(isDeadlockError(deadlock)).toBe(true);
+    expect(isDeadlockError(new Error('Failed query', { cause: deadlock }))).toBe(true);
+  });
+
+  it('다른 에러는 false', () => {
+    expect(isDeadlockError(new Error('boom'))).toBe(false);
+    expect(isDeadlockError(Object.assign(new Error('x'), { code: 'ER_DUP_ENTRY' }))).toBe(false);
   });
 });

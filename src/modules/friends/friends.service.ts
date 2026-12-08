@@ -12,6 +12,8 @@ import type { FriendRequestQuery } from './friends.schemas.js';
 
 /** 친구 한도 (임시값) */
 export const FRIEND_LIMIT = 100;
+/** 보낸 채로 답을 기다리는 친구 요청 한도이자 받아 둘 수 있는 요청 한도, 목록에 담는 최대 개수 (임시값) */
+export const FRIEND_REQUEST_LIMIT = 100;
 
 export const FriendErrors = {
   self: () =>
@@ -40,6 +42,18 @@ export const FriendErrors = {
     new AppException(
       'FRIEND_LIMIT_EXCEEDED',
       `친구는 ${FRIEND_LIMIT}명까지 맺을 수 있습니다.`,
+      HttpStatus.CONFLICT,
+    ),
+  requestLimit: () =>
+    new AppException(
+      'FRIEND_REQUEST_LIMIT_EXCEEDED',
+      `답을 기다리는 친구 요청은 ${FRIEND_REQUEST_LIMIT}개까지 보낼 수 있습니다.`,
+      HttpStatus.CONFLICT,
+    ),
+  receiverFull: () =>
+    new AppException(
+      'FRIEND_REQUEST_RECEIVER_FULL',
+      '상대가 받을 수 있는 친구 요청이 가득 찼습니다.',
       HttpStatus.CONFLICT,
     ),
   requestNotFound: () =>
@@ -80,7 +94,8 @@ export class FriendsService {
         eq(users.id, received ? friendRequests.requesterId : friendRequests.receiverId),
       )
       .where(eq(received ? friendRequests.receiverId : friendRequests.requesterId, user.userId))
-      .orderBy(desc(friendRequests.createdAt));
+      .orderBy(desc(friendRequests.createdAt))
+      .limit(FRIEND_REQUEST_LIMIT);
     return rows.map((row) => ({
       requestId: row.request.id,
       user: toUserSummary(row.user),
@@ -121,6 +136,16 @@ export class FriendsService {
         await this.befriend(tx, user.userId, targetId);
         return { requestId: null, accepted: { requesterId: targetId, accepterId: user.userId } };
       }
+      const [sent] = await tx
+        .select({ total: count() })
+        .from(friendRequests)
+        .where(eq(friendRequests.requesterId, user.userId));
+      if ((sent?.total ?? 0) >= FRIEND_REQUEST_LIMIT) throw FriendErrors.requestLimit();
+      const [received] = await tx
+        .select({ total: count() })
+        .from(friendRequests)
+        .where(eq(friendRequests.receiverId, targetId));
+      if ((received?.total ?? 0) >= FRIEND_REQUEST_LIMIT) throw FriendErrors.receiverFull();
       const requestId = newId();
       await tx
         .insert(friendRequests)
