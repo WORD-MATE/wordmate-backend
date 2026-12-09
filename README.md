@@ -72,7 +72,7 @@ guides/      기능·운영 문서
 
 ## API 공통 규칙
 
-- **필수 헤더**: `X-Client-Platform` (`IOS` | `ANDROID` | `WEB`), `X-Client-Version` (예: `1.2.0`)
+- **필수 헤더**: `X-Client-Platform` (`IOS` | `ANDROID` | `WEB`), `X-Client-Version` (예: `1.2.0`, iOS·Android만 필수 — 웹은 버전이 없어 보내지 않아도 됨)
 - **에러 응답**: `{ "code": String, "message": String, "detail": Object | null, "traceId": String }`
 - **ID**: UUIDv7 문자열 / **시간**: ISO-8601 UTC / **날짜**: KST `YYYY-MM-DD`
 - **목록**: 커서 페이지네이션 `?cursor=&size=` (기본 20, 최대 50) → `{ items, nextCursor }`

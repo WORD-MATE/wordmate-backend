@@ -1,6 +1,8 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import type { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AppConfigService } from '../src/common/app-config/app-config.service.js';
+import { APP_CONFIG_KEY, AppConfigService } from '../src/common/app-config/app-config.service.js';
+import { VALKEY } from '../src/infra/valkey/valkey.module.js';
 import { createTestApp } from './support/create-test-app.js';
 
 describe('AppConfigService (Valkey)', () => {
@@ -24,5 +26,14 @@ describe('AppConfigService (Valkey)', () => {
       latestVersion: {},
       storeUrl: {},
     });
+  });
+
+  it('이전에 저장된 웹 버전은 버리고 읽는다', async () => {
+    const service = app.get(AppConfigService);
+    await app
+      .get<Redis>(VALKEY)
+      .set(APP_CONFIG_KEY, JSON.stringify({ minVersion: { IOS: '1.0.0', WEB: '2.0.0' } }));
+
+    expect((await service.get(true)).minVersion).toEqual({ IOS: '1.0.0' });
   });
 });
