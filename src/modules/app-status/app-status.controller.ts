@@ -8,13 +8,15 @@ import { compareVersions, isValidVersion } from '../../common/client/version.js'
 import { PLATFORM, UPDATE_STATUS, type UpdateStatus } from '../../common/enums.js';
 import { ZodQuery, ZodResponse } from '../../common/zod/decorators.js';
 
-const AppStatusQuery = z.object({
-  platform: z.enum(PLATFORM),
-  version: z.string().refine(isValidVersion, '버전 형식이 올바르지 않습니다.').optional(),
-}).refine((query) => query.platform === 'WEB' || query.version !== undefined, {
-  path: ['version'],
-  message: '앱은 버전이 필요합니다.',
-});
+const AppStatusQuery = z
+  .object({
+    platform: z.enum(PLATFORM),
+    version: z.string().refine(isValidVersion, '버전 형식이 올바르지 않습니다.').optional(),
+  })
+  .refine((query) => query.platform === 'WEB' || query.version !== undefined, {
+    path: ['version'],
+    message: '앱은 버전이 필요합니다.',
+  });
 
 const AppStatus = z
   .object({

@@ -1,7 +1,6 @@
 import { AppConfig } from '../../common/app-config/app-config.service.js';
 import { compareVersions } from '../../common/client/version.js';
 
-
 const APP_PLATFORMS = ['IOS', 'ANDROID'] as const;
 
 /** 플랫폼마다 최소 버전이 최신 버전보다 높으면 안 된다 */
