@@ -10,7 +10,10 @@ import { ZodQuery, ZodResponse } from '../../common/zod/decorators.js';
 
 const AppStatusQuery = z.object({
   platform: z.enum(PLATFORM),
-  version: z.string().refine(isValidVersion, '버전 형식이 올바르지 않습니다.'),
+  version: z.string().refine(isValidVersion, '버전 형식이 올바르지 않습니다.').optional(),
+}).refine((query) => query.platform === 'WEB' || query.version !== undefined, {
+  path: ['version'],
+  message: '앱은 버전이 필요합니다.',
 });
 
 const AppStatus = z
@@ -45,12 +48,19 @@ export class AppStatusController {
   @ZodResponse(AppStatus)
   async status(@ZodQuery(AppStatusQuery) query: z.infer<typeof AppStatusQuery>) {
     const config = await this.appConfig.get();
-    const minVersion = config.minVersion[query.platform] ?? null;
-    const latestVersion = config.latestVersion[query.platform] ?? null;
+    // 웹은 버전이 없어 업데이트 상태도 항상 NONE
+    const app = query.platform === 'WEB' ? null : query.platform;
+    const minVersion = (app && config.minVersion[app]) ?? null;
+    const latestVersion = (app && config.latestVersion[app]) ?? null;
 
     let status: UpdateStatus = 'NONE';
-    if (minVersion && compareVersions(query.version, minVersion) < 0) status = 'REQUIRED';
-    else if (latestVersion && compareVersions(query.version, latestVersion) < 0) {
+    if (query.version && minVersion && compareVersions(query.version, minVersion) < 0) {
+      status = 'REQUIRED';
+    } else if (
+      query.version &&
+      latestVersion &&
+      compareVersions(query.version, latestVersion) < 0
+    ) {
       status = 'RECOMMENDED';
     }
 
@@ -64,7 +74,7 @@ export class AppStatusController {
         status,
         minVersion,
         latestVersion,
-        storeUrl: query.platform === 'WEB' ? null : (config.storeUrl[query.platform] ?? null),
+        storeUrl: app ? (config.storeUrl[app] ?? null) : null,
       },
       serverTime: new Date().toISOString(),
     };

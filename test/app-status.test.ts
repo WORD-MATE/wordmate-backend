@@ -45,7 +45,13 @@ describe('GET /app/status', () => {
     expect((await status('platform=IOS&version=1.5.0')).json().update.status).toBe('NONE');
   });
 
-  it('설정이 없는 플랫폼은 NONE, 웹은 스토어 주소가 null', async () => {
+  it('설정이 없는 플랫폼은 NONE, 웹은 버전 없이도 항상 NONE이고 스토어 주소가 null', async () => {
+    expect((await status('platform=WEB')).json().update).toEqual({
+      status: 'NONE',
+      minVersion: null,
+      latestVersion: null,
+      storeUrl: null,
+    });
     expect((await status('platform=WEB&version=0.1.0')).json().update).toEqual({
       status: 'NONE',
       minVersion: null,
@@ -71,5 +77,6 @@ describe('GET /app/status', () => {
   it('platform·version 형식이 틀리면 400', async () => {
     expect((await status('platform=PC&version=1.0.0')).statusCode).toBe(400);
     expect((await status('platform=IOS&version=v1')).statusCode).toBe(400);
+    expect((await status('platform=IOS')).statusCode).toBe(400);
   });
 });

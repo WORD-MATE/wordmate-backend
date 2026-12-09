@@ -88,10 +88,24 @@ describe('클라이언트 헤더·점검·강제 업데이트', () => {
     expect((await inject(app, { url: '/test-client/status' })).statusCode).toBe(200);
   });
 
+  it('웹은 버전 헤더 없이도 통과하고, 최소 버전 검사를 받지 않는다', async () => {
+    config = { ...base, minVersion: { IOS: '9.0.0', ANDROID: '9.0.0' } };
+
+    const web = await app.inject({
+      url: '/test-client',
+      headers: { 'x-client-platform': 'WEB' },
+    });
+    expect(web.statusCode).toBe(200);
+
+    const ios = await app.inject({ url: '/test-client', headers: { 'x-client-platform': 'IOS' } });
+    expect(ios.statusCode).toBe(400);
+    expect(ios.json().detail).toEqual({ header: 'X-Client-Version' });
+  });
+
   it('최소 버전보다 낮으면 426 UPDATE_REQUIRED와 스토어 주소', async () => {
     config = {
       ...base,
-      minVersion: { IOS: '1.2.0', WEB: '2.0.0' },
+      minVersion: { IOS: '1.2.0' },
       storeUrl: { IOS: 'https://apps.apple.com/app/id0' },
     };
 
@@ -104,13 +118,6 @@ describe('클라이언트 헤더·점검·강제 업데이트', () => {
       code: 'UPDATE_REQUIRED',
       detail: { storeUrl: 'https://apps.apple.com/app/id0' },
     });
-
-    const web = await inject(app, {
-      url: '/test-client',
-      headers: { 'x-client-platform': 'WEB', 'x-client-version': '1.0.0' },
-    });
-    expect(web.statusCode).toBe(426);
-    expect(web.json().detail).toEqual({ storeUrl: null });
 
     const current = await inject(app, {
       url: '/test-client',

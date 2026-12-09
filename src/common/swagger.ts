@@ -18,7 +18,8 @@ export function setupSwagger(app: NestFastifyApplication): void {
       {
         in: 'header',
         name: 'X-Client-Version',
-        required: true,
+        required: false,
+        description: 'iOS·Android는 필수, 웹은 보내지 않아도 됨',
         schema: { type: 'string', example: '1.0.0' },
       },
     )

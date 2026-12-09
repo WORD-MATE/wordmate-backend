@@ -42,7 +42,9 @@ export class ClientGuard implements CanActivate {
         `X-Client-Platform 헤더는 ${PLATFORM.join(', ')} 중 하나여야 합니다.`,
       );
     }
-    if (typeof version !== 'string' || !isValidVersion(version)) {
+    // 웹은 사용자가 새로고침하면 바로 최신이라 버전이 없다
+    const isWeb = platform === 'WEB';
+    if (!isWeb && (typeof version !== 'string' || !isValidVersion(version))) {
       throw CommonErrors.invalidRequest(
         { header: 'X-Client-Version' },
         'X-Client-Version 헤더가 올바르지 않습니다.',
@@ -62,14 +64,18 @@ export class ClientGuard implements CanActivate {
       );
     }
 
-    const minVersion = config.minVersion[platform];
-    if (minVersion && compareVersions(version, minVersion) < 0) {
-      throw new AppException('UPDATE_REQUIRED', '앱 업데이트가 필요합니다.', 426, {
-        storeUrl: platform === 'WEB' ? null : (config.storeUrl[platform] ?? null),
-      });
+    if (!isWeb) {
+      const minVersion = config.minVersion[platform];
+      if (minVersion && compareVersions(version as string, minVersion) < 0) {
+        throw new AppException('UPDATE_REQUIRED', '앱 업데이트가 필요합니다.', 426, {
+          storeUrl: config.storeUrl[platform] ?? null,
+        });
+      }
     }
 
-    request.client = { platform, version };
+    // 웹이 보냈더라도 형식이 맞을 때만 기록하고, 없으면 'web'으로 남긴다
+    const recorded = typeof version === 'string' && isValidVersion(version) ? version : 'web';
+    request.client = { platform, version: recorded };
     return true;
   }
 }
